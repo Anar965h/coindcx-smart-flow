@@ -15,5 +15,6 @@ export interface DashboardStats {
   whaleBuysLast1h: number;
   whaleSellsLast1h: number;
   totalVolumeTracked: number;
+  totalLiquidityTracked: number;
   lastRefreshed: string;
 }

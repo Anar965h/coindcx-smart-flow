@@ -8,7 +8,6 @@
 
 export type GetAlertsParams = {
   /**
-   * Max number of alerts to return (default 50)
    * @nullable
    */
   limit?: number | null;

@@ -1,14 +1,53 @@
 import { useState, useEffect, useRef } from "react";
 import { useGetTokens, getGetTokensQueryKey } from "@workspace/api-client-react";
-import { formatCurrency, formatNumber, formatPercent } from "@/lib/utils";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { formatCurrency, formatPercent, cn } from "@/lib/utils";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Search, Filter } from "lucide-react";
+import { Search, Filter, ArrowUpRight, ArrowDownRight, Minus } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+
+function PriceChangeBadge({ value }: { value: number | null }) {
+  if (value == null) return <span className="text-muted-foreground text-xs font-mono">-</span>;
+  const pos = value >= 0;
+  const Icon = pos ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className={cn("flex items-center justify-end gap-0.5 font-mono font-semibold text-sm", pos ? "neon-green" : "neon-red")}>
+      <Icon className="h-3 w-3" />
+      {Math.abs(value).toFixed(2)}%
+    </span>
+  );
+}
+
+function SignalBadge({ signal }: { signal: string }) {
+  if (signal === "buy") return (
+    <span className="badge-buy px-2 py-0.5 rounded-md text-[11px] font-mono animate-pulse inline-block">BUY</span>
+  );
+  if (signal === "sell") return (
+    <span className="badge-sell px-2 py-0.5 rounded-md text-[11px] font-mono inline-block">SELL</span>
+  );
+  if (signal === "neutral") return (
+    <span className="text-[10px] font-mono text-muted-foreground border border-muted-foreground/20 px-1.5 py-0.5 rounded">NEUTRAL</span>
+  );
+  return <Minus className="h-3 w-3 text-muted-foreground/40 mx-auto" />;
+}
+
+function WhaleActivityBadge({ activity }: { activity: string }) {
+  if (activity === "whale_buy") return (
+    <span className="badge-whale-buy px-2 py-0.5 rounded text-[10px] font-mono font-bold">🐋 BUY</span>
+  );
+  if (activity === "whale_sell") return (
+    <span className="badge-whale-sell px-2 py-0.5 rounded text-[10px] font-mono font-bold">🐋 SELL</span>
+  );
+  if (activity === "both") return (
+    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded" style={{ background: "color-mix(in srgb, var(--neon-amber) 12%, transparent)", color: "var(--neon-amber)", border: "1px solid color-mix(in srgb, var(--neon-amber) 25%, transparent)" }}>🐋 MIXED</span>
+  );
+  return <Minus className="h-3 w-3 text-muted-foreground/30 mx-auto" />;
+}
 
 export function TokenTable() {
   const [chain, setChain] = useState<string>("all");
@@ -17,72 +56,70 @@ export function TokenTable() {
   const [search, setSearch] = useState("");
 
   const prevTokensRef = useRef<Record<string, number>>({});
-  const [flashingRows, setFlashingRows] = useState<Record<string, boolean>>({});
+  const [flashingRows, setFlashingRows] = useState<Record<string, "up" | "down">>({});
 
   const params = {
     chain: chain === "all" ? undefined : chain,
     memeOnly: memeOnly ? true : undefined,
     minLiquidity: minLiquidity ? Number(minLiquidity) : undefined,
+    limit: 20,
   };
 
   const { data: tokens, isLoading } = useGetTokens(params, {
     query: {
       refetchInterval: 10000,
       queryKey: getGetTokensQueryKey(params),
-    }
+    },
   });
 
   useEffect(() => {
     if (!tokens) return;
-    
-    const newFlashing: Record<string, boolean> = {};
+    const newFlashing: Record<string, "up" | "down"> = {};
     let hasChanges = false;
-
-    tokens.forEach(token => {
-      const prevPrice = prevTokensRef.current[token.pairAddress];
-      if (prevPrice !== undefined && prevPrice !== token.priceUsd) {
-        newFlashing[token.pairAddress] = true;
+    tokens.forEach((token) => {
+      const prev = prevTokensRef.current[token.pairAddress];
+      if (prev !== undefined && token.priceUsd != null && prev !== token.priceUsd) {
+        newFlashing[token.pairAddress] = token.priceUsd > prev ? "up" : "down";
         hasChanges = true;
       }
-      prevTokensRef.current[token.pairAddress] = token.priceUsd || 0;
+      prevTokensRef.current[token.pairAddress] = token.priceUsd ?? 0;
     });
-
     if (hasChanges) {
       setFlashingRows(newFlashing);
-      setTimeout(() => {
-        setFlashingRows({});
-      }, 1000);
+      setTimeout(() => setFlashingRows({}), 1000);
     }
   }, [tokens]);
 
-  const filteredTokens = tokens?.filter(t => 
-    t.name.toLowerCase().includes(search.toLowerCase()) || 
-    t.symbol.toLowerCase().includes(search.toLowerCase()) ||
-    t.pairAddress.toLowerCase().includes(search.toLowerCase())
+  const filteredTokens = tokens?.filter(
+    (t) =>
+      t.name.toLowerCase().includes(search.toLowerCase()) ||
+      t.symbol.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
-    <div className="bg-card border border-card-border rounded-lg flex flex-col h-full overflow-hidden">
-      <div className="p-4 border-b border-card-border flex flex-col md:flex-row gap-4 items-start md:items-center justify-between bg-black/20">
-        <div className="flex items-center gap-2 text-lg font-bold text-foreground">
-          <Filter className="h-5 w-5 text-primary" />
-          Live Market
+    <div className="glass-card rounded-xl flex flex-col h-full overflow-hidden">
+      {/* Toolbar */}
+      <div className="px-4 py-3 border-b border-[var(--glass-border)] flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Filter className="h-4 w-4 neon-cyan" />
+          <span className="text-sm font-bold text-foreground font-mono tracking-wide">Top 20 Live Market</span>
+          <div className="live-dot ml-1" />
         </div>
-        
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          <div className="relative w-full md:w-48">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Search pairs..." 
-              className="pl-9 bg-background/50 border-card-border font-mono text-sm"
+
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              placeholder="Search..."
+              className="pl-8 h-8 w-36 bg-background/50 border-[var(--glass-border)] font-mono text-xs"
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          
+
           <Select value={chain} onValueChange={setChain}>
-            <SelectTrigger className="w-[120px] bg-background/50 border-card-border">
-              <SelectValue placeholder="Chain" />
+            <SelectTrigger className="h-8 w-[110px] bg-background/50 border-[var(--glass-border)] text-xs font-mono">
+              <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Chains</SelectItem>
@@ -92,113 +129,133 @@ export function TokenTable() {
             </SelectContent>
           </Select>
 
-          <div className="flex items-center gap-2">
-            <Input 
-              type="number" 
-              placeholder="Min Liq" 
-              className="w-[100px] bg-background/50 border-card-border font-mono text-sm"
-              value={minLiquidity}
-              onChange={e => setMinLiquidity(e.target.value)}
-            />
-          </div>
+          <Input
+            type="number"
+            placeholder="Min Liq $"
+            className="h-8 w-[90px] bg-background/50 border-[var(--glass-border)] font-mono text-xs"
+            value={minLiquidity}
+            onChange={(e) => setMinLiquidity(e.target.value)}
+          />
 
-          <div className="flex items-center space-x-2 bg-background/50 px-3 py-2 rounded-md border border-card-border">
+          <div className="flex items-center space-x-2 bg-background/50 px-2.5 py-1.5 rounded-md border border-[var(--glass-border)]">
             <Switch id="meme-mode" checked={memeOnly} onCheckedChange={setMemeOnly} />
-            <Label htmlFor="meme-mode" className="text-xs font-mono cursor-pointer">Meme Only</Label>
+            <Label htmlFor="meme-mode" className="text-[11px] font-mono cursor-pointer text-muted-foreground">Meme Only</Label>
           </div>
         </div>
       </div>
 
+      {/* Table */}
       <div className="flex-1 overflow-auto">
         <Table>
-          <TableHeader className="sticky top-0 bg-card z-10">
-            <TableRow className="border-card-border hover:bg-transparent">
-              <TableHead className="font-mono text-xs text-muted-foreground w-[250px]">Coin</TableHead>
-              <TableHead className="font-mono text-xs text-muted-foreground text-right">Price</TableHead>
-              <TableHead className="font-mono text-xs text-muted-foreground text-right">24h %</TableHead>
-              <TableHead className="font-mono text-xs text-muted-foreground text-right">Vol (5m/24h)</TableHead>
-              <TableHead className="font-mono text-xs text-muted-foreground text-right">Liquidity</TableHead>
-              <TableHead className="font-mono text-xs text-muted-foreground text-center">Whale Activity</TableHead>
-              <TableHead className="font-mono text-xs text-muted-foreground text-center">Signal</TableHead>
+          <TableHeader className="sticky top-0 z-10 bg-[hsl(var(--card))]">
+            <TableRow className="border-b border-[var(--glass-border)] hover:bg-transparent">
+              <TableHead className="section-label w-[220px] pl-4">Coin</TableHead>
+              <TableHead className="section-label text-right">Price</TableHead>
+              <TableHead className="section-label text-right">5m %</TableHead>
+              <TableHead className="section-label text-right">24h %</TableHead>
+              <TableHead className="section-label text-right">Vol 5m</TableHead>
+              <TableHead className="section-label text-right">Liquidity</TableHead>
+              <TableHead className="section-label text-center">Whale</TableHead>
+              <TableHead className="section-label text-center">Signal</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              [...Array(10)].map((_, i) => (
-                <TableRow key={i} className="border-card-border">
-                  <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+              [...Array(12)].map((_, i) => (
+                <TableRow key={i} className="border-b border-[var(--glass-border)]">
+                  <TableCell className="pl-4"><Skeleton className="h-5 w-28" /></TableCell>
                   <TableCell><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
                   <TableCell><Skeleton className="h-5 w-12 ml-auto" /></TableCell>
-                  <TableCell><Skeleton className="h-5 w-24 ml-auto" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-12 ml-auto" /></TableCell>
                   <TableCell><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
-                  <TableCell><Skeleton className="h-5 w-20 mx-auto" /></TableCell>
-                  <TableCell><Skeleton className="h-5 w-16 mx-auto" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-16 ml-auto" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-18 mx-auto" /></TableCell>
+                  <TableCell><Skeleton className="h-5 w-12 mx-auto" /></TableCell>
                 </TableRow>
               ))
             ) : filteredTokens?.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-32 text-center text-muted-foreground font-mono">
-                  No tokens found matching filters.
+                <TableCell colSpan={8} className="h-32 text-center text-muted-foreground font-mono text-sm">
+                  No tokens match your filters.
                 </TableCell>
               </TableRow>
             ) : (
-              filteredTokens?.map(token => {
-                const isPositive = (token.priceChange24h || 0) >= 0;
+              filteredTokens?.map((token) => {
+                const flash = flashingRows[token.pairAddress];
                 return (
-                  <TableRow 
-                    key={token.pairAddress} 
-                    className={`border-card-border hover:bg-white/5 transition-colors ${flashingRows[token.pairAddress] ? 'flash-row' : ''}`}
+                  <TableRow
+                    key={token.pairAddress}
+                    className={cn(
+                      "terminal-row",
+                      flash === "up" && "flash-row-up",
+                      flash === "down" && "flash-row-down",
+                      token.signal === "buy" && "bg-[color-mix(in_srgb,var(--neon-green)_2%,transparent)]",
+                      token.signal === "sell" && "bg-[color-mix(in_srgb,var(--neon-red)_2%,transparent)]",
+                    )}
                   >
-                    <TableCell>
+                    <TableCell className="pl-4">
                       <div className="flex items-center gap-2">
-                        <div className="font-mono font-bold">{token.symbol}</div>
-                        <div className="text-xs text-muted-foreground font-mono hidden md:block">{token.chain}</div>
-                        {token.isMeme && <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 border-amber-500/30 text-amber-500">MEME</Badge>}
+                        {token.whaleActivity !== "none" && (
+                          <div className="w-1.5 h-8 rounded-full flex-shrink-0" style={{
+                            background: token.whaleActivity === "whale_buy"
+                              ? "var(--neon-green)"
+                              : token.whaleActivity === "whale_sell"
+                              ? "var(--neon-red)"
+                              : "var(--neon-amber)"
+                          }} />
+                        )}
+                        {token.whaleActivity === "none" && <div className="w-1.5" />}
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-bold text-sm text-foreground">{token.symbol}</span>
+                            <span className="text-[9px] text-muted-foreground font-mono">{token.chain}</span>
+                            {token.isMeme && (
+                              <span className="badge-meme text-[9px] px-1 py-0 rounded font-mono leading-4">MEME</span>
+                            )}
+                            {token.volumeSpike && (
+                              <span className="text-[9px] font-mono" style={{ color: "var(--neon-amber)" }}>⚡</span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground font-mono truncate max-w-[130px]">{token.name}</div>
+                        </div>
                       </div>
-                      <div className="text-[10px] text-muted-foreground font-mono truncate w-32 md:w-48" title={token.pairAddress}>
-                        {token.pairAddress}
-                      </div>
                     </TableCell>
-                    <TableCell className="text-right font-mono font-medium">
-                      {formatCurrency(token.priceUsd)}
+
+                    <TableCell className="text-right font-mono text-sm font-medium">
+                      {token.priceUsd != null ? (
+                        token.priceUsd < 0.001
+                          ? `$${token.priceUsd.toExponential(2)}`
+                          : `$${token.priceUsd.toFixed(token.priceUsd < 1 ? 5 : 2)}`
+                      ) : "-"}
                     </TableCell>
-                    <TableCell className={`text-right font-mono font-medium ${isPositive ? 'text-[#00ff88]' : 'text-[#ff3333]'}`}>
-                      {formatPercent(token.priceChange24h)}
+
+                    <TableCell className="text-right">
+                      <PriceChangeBadge value={token.priceChange5m} />
                     </TableCell>
-                    <TableCell className="text-right font-mono">
-                      <div>{formatCurrency(token.volumeUsd5m)}</div>
-                      <div className="text-xs text-muted-foreground">{formatCurrency(token.volumeUsd24h)}</div>
+
+                    <TableCell className="text-right">
+                      <PriceChangeBadge value={token.priceChange24h} />
                     </TableCell>
-                    <TableCell className="text-right font-mono font-medium">
-                      {formatCurrency(token.liquidityUsd)}
+
+                    <TableCell className="text-right font-mono text-sm">
+                      {formatCurrency(token.volumeUsd5m)}
                     </TableCell>
+
+                    <TableCell className="text-right font-mono text-sm">
+                      <div>{formatCurrency(token.liquidityUsd)}</div>
+                      {token.liquidityChange5m != null && Math.abs(token.liquidityChange5m) > 1 && (
+                        <div className={cn("text-[10px] font-mono", token.liquidityChange5m > 0 ? "neon-green" : "neon-red")}>
+                          {token.liquidityChange5m > 0 ? "▲" : "▼"} {Math.abs(token.liquidityChange5m).toFixed(1)}%
+                        </div>
+                      )}
+                    </TableCell>
+
                     <TableCell className="text-center">
-                      {token.whaleActivity === 'whale_buy' && (
-                        <Badge className="bg-[#00ff88]/10 text-[#00ff88] border-[#00ff88]/20 terminal-glow-green hover:bg-[#00ff88]/20 font-mono">WHALE BUY</Badge>
-                      )}
-                      {token.whaleActivity === 'whale_sell' && (
-                        <Badge className="bg-[#ff3333]/10 text-[#ff3333] border-[#ff3333]/20 terminal-glow-red hover:bg-[#ff3333]/20 font-mono">WHALE SELL</Badge>
-                      )}
-                      {token.whaleActivity === 'both' && (
-                        <Badge className="bg-[#ffb000]/10 text-[#ffb000] border-[#ffb000]/20 hover:bg-[#ffb000]/20 font-mono">MIXED</Badge>
-                      )}
-                      {token.whaleActivity === 'none' && (
-                        <span className="text-muted-foreground text-xs font-mono">-</span>
-                      )}
+                      <WhaleActivityBadge activity={token.whaleActivity} />
                     </TableCell>
+
                     <TableCell className="text-center">
-                      {token.signal === 'buy' && (
-                        <Badge className="bg-[#00ff88] text-black hover:bg-[#00ff88]/90 font-mono font-bold animate-pulse">BUY</Badge>
-                      )}
-                      {token.signal === 'sell' && (
-                        <Badge className="bg-[#ff3333] text-white hover:bg-[#ff3333]/90 font-mono font-bold">SELL</Badge>
-                      )}
-                      {token.signal === 'neutral' && (
-                        <Badge variant="outline" className="text-muted-foreground font-mono border-muted-foreground/30">NEUTRAL</Badge>
-                      )}
-                      {token.signal === 'none' && (
-                        <span className="text-muted-foreground text-xs font-mono">-</span>
-                      )}
+                      <SignalBadge signal={token.signal} />
                     </TableCell>
                   </TableRow>
                 );
@@ -207,6 +264,15 @@ export function TokenTable() {
           </TableBody>
         </Table>
       </div>
+
+      {filteredTokens && (
+        <div className="px-4 py-2 border-t border-[var(--glass-border)] flex items-center justify-between">
+          <span className="text-[10px] text-muted-foreground font-mono">
+            Showing {filteredTokens.length} top trending tokens
+          </span>
+          <span className="text-[10px] text-muted-foreground font-mono">Sorted by trend score ↓</span>
+        </div>
+      )}
     </div>
   );
 }

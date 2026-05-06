@@ -6,19 +6,30 @@ export interface TrackedToken {
   symbol: string;
   chain: string;
   priceUsd: number | null;
+  priceChange5m: number | null;
+  priceChange1h: number | null;
   priceChange24h: number | null;
-  volumeUsd24h: number | null;
   volumeUsd5m: number | null;
+  volumeUsd1h: number | null;
+  volumeUsd6h: number | null;
+  volumeUsd24h: number | null;
   liquidityUsd: number | null;
+  liquidityChange5m: number | null;
+  liquidityChange1h: number | null;
   marketCap: number | null;
   buyVolume5m: number | null;
   sellVolume5m: number | null;
+  buys5m: number | null;
+  sells5m: number | null;
+  buys1h: number | null;
+  sells1h: number | null;
   volumeSpike: boolean;
-  liquidityChange: number | null;
+  trendScore: number | null;
   whaleActivity: "none" | "whale_buy" | "whale_sell" | "both";
   signal: "none" | "buy" | "sell" | "neutral";
   signalStrength: number | null;
   isMeme: boolean;
+  isActive: boolean;
   lastUpdated: string;
 }
 
@@ -54,6 +65,13 @@ export interface TelegramConfig {
   minAlertAmount: number;
 }
 
+// Historical snapshot for multi-timeframe tracking
+interface LiquiditySnapshot {
+  liquidityUsd: number;
+  volumeUsd: number;
+  timestamp: number;
+}
+
 class DataStore {
   private tokens: Map<string, TrackedToken> = new Map();
   private alerts: WhaleAlert[] = [];
@@ -64,12 +82,29 @@ class DataStore {
     alertsEnabled: !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID),
     minAlertAmount: 100000,
   };
+
+  // Multi-timeframe historical data: pairAddress -> array of snapshots (last 60 mins)
+  private liquidityHistory: Map<string, LiquiditySnapshot[]> = new Map();
   private prevLiquidity: Map<string, number> = new Map();
   private prevVolume5m: Map<string, number> = new Map();
   private lastRefreshed: string = new Date().toISOString();
 
   updateTokens(newTokens: TrackedToken[]): void {
+    // Record snapshots for historical tracking
+    const now = Date.now();
     for (const token of newTokens) {
+      if (token.liquidityUsd != null) {
+        const history = this.liquidityHistory.get(token.pairAddress) ?? [];
+        history.push({
+          liquidityUsd: token.liquidityUsd,
+          volumeUsd: token.volumeUsd5m ?? 0,
+          timestamp: now,
+        });
+        // Keep 1h of snapshots (max ~360 at 10s intervals)
+        const cutoff = now - 70 * 60 * 1000;
+        const pruned = history.filter((h) => h.timestamp > cutoff);
+        this.liquidityHistory.set(token.pairAddress, pruned);
+      }
       this.tokens.set(token.pairAddress, token);
     }
     this.lastRefreshed = new Date().toISOString();
@@ -80,6 +115,7 @@ class DataStore {
     chain?: string;
     minLiquidity?: number;
     memeOnly?: boolean;
+    limit?: number;
   }): TrackedToken[] {
     let result = Array.from(this.tokens.values());
     if (filters?.chain) {
@@ -91,7 +127,12 @@ class DataStore {
     if (filters?.memeOnly) {
       result = result.filter((t) => t.isMeme);
     }
-    return result.sort((a, b) => (b.volumeUsd24h ?? 0) - (a.volumeUsd24h ?? 0));
+    // Sort by trend score then volume
+    result = result
+      .filter((t) => t.isActive)
+      .sort((a, b) => (b.trendScore ?? 0) - (a.trendScore ?? 0));
+    const limit = filters?.limit ?? 20;
+    return result.slice(0, limit);
   }
 
   addAlert(alert: WhaleAlert): void {
@@ -115,6 +156,69 @@ class DataStore {
 
   getSignals(): TradeSignal[] {
     return Array.from(this.signals.values()).sort((a, b) => b.strength - a.strength);
+  }
+
+  getSmartMoneyFlow(): {
+    rapidGainers: TrackedToken[];
+    rapidLosers: TrackedToken[];
+    totalLiquidityAdded: number;
+    totalLiquidityRemoved: number;
+    totalWhaleBuys: number;
+    totalWhaleSells: number;
+    topInflowToken: TrackedToken | null;
+    topOutflowToken: TrackedToken | null;
+  } {
+    const all = Array.from(this.tokens.values()).filter((t) => t.isActive);
+
+    // Gainers = positive 5m liquidity change with volume
+    const gainers = all
+      .filter((t) => (t.liquidityChange5m ?? 0) > 0 && (t.liquidityUsd ?? 0) > 1000)
+      .sort((a, b) => (b.liquidityChange5m ?? 0) - (a.liquidityChange5m ?? 0))
+      .slice(0, 3);
+
+    const losers = all
+      .filter((t) => (t.liquidityChange5m ?? 0) < 0)
+      .sort((a, b) => (a.liquidityChange5m ?? 0) - (b.liquidityChange5m ?? 0))
+      .slice(0, 3);
+
+    const totalLiquidityAdded = gainers.reduce((s, t) => {
+      const liq = t.liquidityUsd ?? 0;
+      const pct = (t.liquidityChange5m ?? 0) / 100;
+      return s + liq * pct;
+    }, 0);
+
+    const totalLiquidityRemoved = Math.abs(
+      losers.reduce((s, t) => {
+        const liq = t.liquidityUsd ?? 0;
+        const pct = (t.liquidityChange5m ?? 0) / 100;
+        return s + liq * pct;
+      }, 0)
+    );
+
+    const whaleTokens = all.filter(
+      (t) => t.whaleActivity === "whale_buy" || t.whaleActivity === "both"
+    );
+    const whaleSellTokens = all.filter(
+      (t) => t.whaleActivity === "whale_sell" || t.whaleActivity === "both"
+    );
+
+    const totalWhaleBuys = whaleTokens.reduce((s, t) => s + (t.buyVolume5m ?? 0), 0);
+    const totalWhaleSells = whaleSellTokens.reduce((s, t) => s + (t.sellVolume5m ?? 0), 0);
+
+    return {
+      rapidGainers: gainers,
+      rapidLosers: losers,
+      totalLiquidityAdded,
+      totalLiquidityRemoved,
+      totalWhaleBuys,
+      totalWhaleSells,
+      topInflowToken: gainers[0] ?? null,
+      topOutflowToken: losers[0] ?? null,
+    };
+  }
+
+  getLiquidityHistory(pairAddress: string): LiquiditySnapshot[] {
+    return this.liquidityHistory.get(pairAddress) ?? [];
   }
 
   getPrevLiquidity(pairAddress: string): number | undefined {
@@ -148,21 +252,19 @@ class DataStore {
     const recentAlerts = this.alerts.filter(
       (a) => new Date(a.timestamp).getTime() > oneHourAgo
     );
-
     const activeSignals = Array.from(this.signals.values());
+    const allTokens = Array.from(this.tokens.values());
 
     return {
-      totalTokensTracked: this.tokens.size,
+      totalTokensTracked: allTokens.filter((t) => t.isActive).length,
       activeSignals: activeSignals.length,
       buySignals: activeSignals.filter((s) => s.signal === "buy").length,
       sellSignals: activeSignals.filter((s) => s.signal === "sell").length,
       whaleAlertsLast1h: recentAlerts.length,
       whaleBuysLast1h: recentAlerts.filter((a) => a.type === "whale_buy").length,
       whaleSellsLast1h: recentAlerts.filter((a) => a.type === "whale_sell").length,
-      totalVolumeTracked: Array.from(this.tokens.values()).reduce(
-        (sum, t) => sum + (t.volumeUsd24h ?? 0),
-        0
-      ),
+      totalVolumeTracked: allTokens.reduce((s, t) => s + (t.volumeUsd24h ?? 0), 0),
+      totalLiquidityTracked: allTokens.reduce((s, t) => s + (t.liquidityUsd ?? 0), 0),
       lastRefreshed: this.lastRefreshed,
     };
   }

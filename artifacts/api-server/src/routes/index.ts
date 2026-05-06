@@ -5,6 +5,7 @@ import alertsRouter from "./alerts";
 import signalsRouter from "./signals";
 import statsRouter from "./stats";
 import telegramRouter from "./telegram";
+import smartMoneyRouter from "./smart-money";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(alertsRouter);
 router.use(signalsRouter);
 router.use(statsRouter);
 router.use(telegramRouter);
+router.use(smartMoneyRouter);
 
 export default router;

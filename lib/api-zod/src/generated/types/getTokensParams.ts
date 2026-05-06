@@ -8,18 +8,19 @@
 
 export type GetTokensParams = {
   /**
-   * Filter by chain (e.g. solana)
    * @nullable
    */
   chain?: string | null;
   /**
-   * Minimum liquidity in USD
    * @nullable
    */
   minLiquidity?: number | null;
   /**
-   * Only show meme coins
    * @nullable
    */
   memeOnly?: boolean | null;
+  /**
+   * @nullable
+   */
+  limit?: number | null;
 };

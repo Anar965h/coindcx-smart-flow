@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -16,19 +15,13 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * Returns current token data from Dexscreener with whale activity and signals
  * @summary Get tracked tokens with whale data
  */
 export const GetTokensQueryParams = zod.object({
-  chain: zod.coerce
-    .string()
-    .nullish()
-    .describe("Filter by chain (e.g. solana)"),
-  minLiquidity: zod.coerce
-    .number()
-    .nullish()
-    .describe("Minimum liquidity in USD"),
-  memeOnly: zod.coerce.boolean().nullish().describe("Only show meme coins"),
+  chain: zod.coerce.string().nullish(),
+  minLiquidity: zod.coerce.number().nullish(),
+  memeOnly: zod.coerce.boolean().nullish(),
+  limit: zod.coerce.number().nullish(),
 });
 
 export const GetTokensResponseItem = zod.object({
@@ -37,32 +30,39 @@ export const GetTokensResponseItem = zod.object({
   symbol: zod.string(),
   chain: zod.string(),
   priceUsd: zod.number().nullable(),
+  priceChange5m: zod.number().nullable(),
+  priceChange1h: zod.number().nullable(),
   priceChange24h: zod.number().nullable(),
-  volumeUsd24h: zod.number().nullable(),
   volumeUsd5m: zod.number().nullable(),
+  volumeUsd1h: zod.number().nullable(),
+  volumeUsd6h: zod.number().nullable(),
+  volumeUsd24h: zod.number().nullable(),
   liquidityUsd: zod.number().nullable(),
+  liquidityChange5m: zod.number().nullable(),
+  liquidityChange1h: zod.number().nullable(),
   marketCap: zod.number().nullable(),
   buyVolume5m: zod.number().nullable(),
   sellVolume5m: zod.number().nullable(),
+  buys5m: zod.number().nullable(),
+  sells5m: zod.number().nullable(),
+  buys1h: zod.number().nullable(),
+  sells1h: zod.number().nullable(),
   volumeSpike: zod.boolean(),
-  liquidityChange: zod.number().nullable(),
+  trendScore: zod.number().nullable(),
   whaleActivity: zod.enum(["none", "whale_buy", "whale_sell", "both"]),
   signal: zod.enum(["none", "buy", "sell", "neutral"]),
   signalStrength: zod.number().nullable(),
   isMeme: zod.boolean(),
+  isActive: zod.boolean(),
   lastUpdated: zod.string(),
 });
 export const GetTokensResponse = zod.array(GetTokensResponseItem);
 
 /**
- * Returns the most recent whale buy/sell alerts
  * @summary Get recent whale alerts
  */
 export const GetAlertsQueryParams = zod.object({
-  limit: zod.coerce
-    .number()
-    .nullish()
-    .describe("Max number of alerts to return (default 50)"),
+  limit: zod.coerce.number().nullish(),
 });
 
 export const GetAlertsResponseItem = zod.object({
@@ -86,7 +86,6 @@ export const GetAlertsResponseItem = zod.object({
 export const GetAlertsResponse = zod.array(GetAlertsResponseItem);
 
 /**
- * Returns active trading signals derived from whale activity
  * @summary Get current BUY/SELL signals
  */
 export const GetSignalsResponseItem = zod.object({
@@ -103,7 +102,6 @@ export const GetSignalsResponseItem = zod.object({
 export const GetSignalsResponse = zod.array(GetSignalsResponseItem);
 
 /**
- * Returns summary stats for the dashboard header
  * @summary Get dashboard statistics
  */
 export const GetStatsResponse = zod.object({
@@ -115,7 +113,102 @@ export const GetStatsResponse = zod.object({
   whaleBuysLast1h: zod.number(),
   whaleSellsLast1h: zod.number(),
   totalVolumeTracked: zod.number(),
+  totalLiquidityTracked: zod.number(),
   lastRefreshed: zod.string(),
+});
+
+/**
+ * Returns top liquidity gainers and losers with multi-timeframe volume data
+ * @summary Get smart money flow data
+ */
+export const GetSmartMoneyResponse = zod.object({
+  rapidGainers: zod.array(
+    zod.object({
+      pairAddress: zod.string(),
+      tokenName: zod.string(),
+      tokenSymbol: zod.string(),
+      chain: zod.string(),
+      priceUsd: zod.number().nullable(),
+      liquidityUsd: zod.number().nullable(),
+      liquidityChange5m: zod.number().nullable(),
+      liquidityChange1h: zod.number().nullable(),
+      liquidityChangeAbs: zod.number().nullable(),
+      volumeChange5m: zod.number().nullable(),
+      volumeChange1h: zod.number().nullable(),
+      volumeUsd5m: zod.number().nullable(),
+      volumeUsd1h: zod.number().nullable(),
+      whaleActivity: zod.enum(["none", "whale_buy", "whale_sell", "both"]),
+      direction: zod.enum(["inflow", "outflow"]),
+      trendScore: zod.number(),
+    }),
+  ),
+  rapidLosers: zod.array(
+    zod.object({
+      pairAddress: zod.string(),
+      tokenName: zod.string(),
+      tokenSymbol: zod.string(),
+      chain: zod.string(),
+      priceUsd: zod.number().nullable(),
+      liquidityUsd: zod.number().nullable(),
+      liquidityChange5m: zod.number().nullable(),
+      liquidityChange1h: zod.number().nullable(),
+      liquidityChangeAbs: zod.number().nullable(),
+      volumeChange5m: zod.number().nullable(),
+      volumeChange1h: zod.number().nullable(),
+      volumeUsd5m: zod.number().nullable(),
+      volumeUsd1h: zod.number().nullable(),
+      whaleActivity: zod.enum(["none", "whale_buy", "whale_sell", "both"]),
+      direction: zod.enum(["inflow", "outflow"]),
+      trendScore: zod.number(),
+    }),
+  ),
+  topMovers: zod.object({
+    totalLiquidityAdded: zod.number(),
+    totalLiquidityRemoved: zod.number(),
+    totalWhaleBuys: zod.number(),
+    totalWhaleSells: zod.number(),
+    topInflowToken: zod
+      .object({
+        pairAddress: zod.string(),
+        tokenName: zod.string(),
+        tokenSymbol: zod.string(),
+        chain: zod.string(),
+        priceUsd: zod.number().nullable(),
+        liquidityUsd: zod.number().nullable(),
+        liquidityChange5m: zod.number().nullable(),
+        liquidityChange1h: zod.number().nullable(),
+        liquidityChangeAbs: zod.number().nullable(),
+        volumeChange5m: zod.number().nullable(),
+        volumeChange1h: zod.number().nullable(),
+        volumeUsd5m: zod.number().nullable(),
+        volumeUsd1h: zod.number().nullable(),
+        whaleActivity: zod.enum(["none", "whale_buy", "whale_sell", "both"]),
+        direction: zod.enum(["inflow", "outflow"]),
+        trendScore: zod.number(),
+      })
+      .optional(),
+    topOutflowToken: zod
+      .object({
+        pairAddress: zod.string(),
+        tokenName: zod.string(),
+        tokenSymbol: zod.string(),
+        chain: zod.string(),
+        priceUsd: zod.number().nullable(),
+        liquidityUsd: zod.number().nullable(),
+        liquidityChange5m: zod.number().nullable(),
+        liquidityChange1h: zod.number().nullable(),
+        liquidityChangeAbs: zod.number().nullable(),
+        volumeChange5m: zod.number().nullable(),
+        volumeChange1h: zod.number().nullable(),
+        volumeUsd5m: zod.number().nullable(),
+        volumeUsd1h: zod.number().nullable(),
+        whaleActivity: zod.enum(["none", "whale_buy", "whale_sell", "both"]),
+        direction: zod.enum(["inflow", "outflow"]),
+        trendScore: zod.number(),
+      })
+      .optional(),
+  }),
+  lastUpdated: zod.string(),
 });
 
 /**

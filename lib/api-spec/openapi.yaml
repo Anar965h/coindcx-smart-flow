@@ -20,13 +20,14 @@ tags:
     description: Dashboard statistics
   - name: telegram
     description: Telegram integration
+  - name: smart-money
+    description: Smart money flow tracking
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -40,23 +41,23 @@ paths:
       operationId: getTokens
       tags: [tokens]
       summary: Get tracked tokens with whale data
-      description: Returns current token data from Dexscreener with whale activity and signals
       parameters:
         - name: chain
           in: query
           schema:
             type: ["string", "null"]
-          description: Filter by chain (e.g. solana)
         - name: minLiquidity
           in: query
           schema:
             type: ["number", "null"]
-          description: Minimum liquidity in USD
         - name: memeOnly
           in: query
           schema:
             type: ["boolean", "null"]
-          description: Only show meme coins
+        - name: limit
+          in: query
+          schema:
+            type: ["integer", "null"]
       responses:
         "200":
           description: List of tracked tokens
@@ -72,13 +73,11 @@ paths:
       operationId: getAlerts
       tags: [alerts]
       summary: Get recent whale alerts
-      description: Returns the most recent whale buy/sell alerts
       parameters:
         - name: limit
           in: query
           schema:
             type: ["integer", "null"]
-          description: Max number of alerts to return (default 50)
       responses:
         "200":
           description: List of whale alerts
@@ -94,7 +93,6 @@ paths:
       operationId: getSignals
       tags: [signals]
       summary: Get current BUY/SELL signals
-      description: Returns active trading signals derived from whale activity
       responses:
         "200":
           description: List of active signals
@@ -110,7 +108,6 @@ paths:
       operationId: getStats
       tags: [stats]
       summary: Get dashboard statistics
-      description: Returns summary stats for the dashboard header
       responses:
         "200":
           description: Dashboard statistics
@@ -118,6 +115,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardStats"
+
+  /smart-money:
+    get:
+      operationId: getSmartMoney
+      tags: [smart-money]
+      summary: Get smart money flow data
+      description: Returns top liquidity gainers and losers with multi-timeframe volume data
+      responses:
+        "200":
+          description: Smart money flow
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmartMoneyFlow"
 
   /telegram/config:
     get:
@@ -185,13 +196,25 @@ components:
           type: string
         priceUsd:
           type: ["number", "null"]
-        priceChange24h:
+        priceChange5m:
           type: ["number", "null"]
-        volumeUsd24h:
+        priceChange1h:
+          type: ["number", "null"]
+        priceChange24h:
           type: ["number", "null"]
         volumeUsd5m:
           type: ["number", "null"]
+        volumeUsd1h:
+          type: ["number", "null"]
+        volumeUsd6h:
+          type: ["number", "null"]
+        volumeUsd24h:
+          type: ["number", "null"]
         liquidityUsd:
+          type: ["number", "null"]
+        liquidityChange5m:
+          type: ["number", "null"]
+        liquidityChange1h:
           type: ["number", "null"]
         marketCap:
           type: ["number", "null"]
@@ -199,9 +222,17 @@ components:
           type: ["number", "null"]
         sellVolume5m:
           type: ["number", "null"]
+        buys5m:
+          type: ["integer", "null"]
+        sells5m:
+          type: ["integer", "null"]
+        buys1h:
+          type: ["integer", "null"]
+        sells1h:
+          type: ["integer", "null"]
         volumeSpike:
           type: boolean
-        liquidityChange:
+        trendScore:
           type: ["number", "null"]
         whaleActivity:
           type: string
@@ -213,6 +244,8 @@ components:
           type: ["number", "null"]
         isMeme:
           type: boolean
+        isActive:
+          type: boolean
         lastUpdated:
           type: string
       required:
@@ -221,19 +254,30 @@ components:
         - symbol
         - chain
         - priceUsd
+        - priceChange5m
+        - priceChange1h
         - priceChange24h
-        - volumeUsd24h
         - volumeUsd5m
+        - volumeUsd1h
+        - volumeUsd6h
+        - volumeUsd24h
         - liquidityUsd
+        - liquidityChange5m
+        - liquidityChange1h
         - marketCap
         - buyVolume5m
         - sellVolume5m
+        - buys5m
+        - sells5m
+        - buys1h
+        - sells1h
         - volumeSpike
-        - liquidityChange
+        - trendScore
         - whaleActivity
         - signal
         - signalStrength
         - isMeme
+        - isActive
         - lastUpdated
 
     WhaleAlert:
@@ -326,6 +370,8 @@ components:
           type: integer
         totalVolumeTracked:
           type: number
+        totalLiquidityTracked:
+          type: number
         lastRefreshed:
           type: string
       required:
@@ -337,7 +383,105 @@ components:
         - whaleBuysLast1h
         - whaleSellsLast1h
         - totalVolumeTracked
+        - totalLiquidityTracked
         - lastRefreshed
+
+    SmartMoneyFlowItem:
+      type: object
+      properties:
+        pairAddress:
+          type: string
+        tokenName:
+          type: string
+        tokenSymbol:
+          type: string
+        chain:
+          type: string
+        priceUsd:
+          type: ["number", "null"]
+        liquidityUsd:
+          type: ["number", "null"]
+        liquidityChange5m:
+          type: ["number", "null"]
+        liquidityChange1h:
+          type: ["number", "null"]
+        liquidityChangeAbs:
+          type: ["number", "null"]
+        volumeChange5m:
+          type: ["number", "null"]
+        volumeChange1h:
+          type: ["number", "null"]
+        volumeUsd5m:
+          type: ["number", "null"]
+        volumeUsd1h:
+          type: ["number", "null"]
+        whaleActivity:
+          type: string
+          enum: [none, whale_buy, whale_sell, both]
+        direction:
+          type: string
+          enum: [inflow, outflow]
+        trendScore:
+          type: number
+      required:
+        - pairAddress
+        - tokenName
+        - tokenSymbol
+        - chain
+        - priceUsd
+        - liquidityUsd
+        - liquidityChange5m
+        - liquidityChange1h
+        - liquidityChangeAbs
+        - volumeChange5m
+        - volumeChange1h
+        - volumeUsd5m
+        - volumeUsd1h
+        - whaleActivity
+        - direction
+        - trendScore
+
+    TopMoverCard:
+      type: object
+      properties:
+        totalLiquidityAdded:
+          type: number
+        totalLiquidityRemoved:
+          type: number
+        totalWhaleBuys:
+          type: number
+        totalWhaleSells:
+          type: number
+        topInflowToken:
+          $ref: "#/components/schemas/SmartMoneyFlowItem"
+        topOutflowToken:
+          $ref: "#/components/schemas/SmartMoneyFlowItem"
+      required:
+        - totalLiquidityAdded
+        - totalLiquidityRemoved
+        - totalWhaleBuys
+        - totalWhaleSells
+
+    SmartMoneyFlow:
+      type: object
+      properties:
+        rapidGainers:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmartMoneyFlowItem"
+        rapidLosers:
+          type: array
+          items:
+            $ref: "#/components/schemas/SmartMoneyFlowItem"
+        topMovers:
+          $ref: "#/components/schemas/TopMoverCard"
+        lastUpdated:
+          type: string
+      required:
+        - rapidGainers
+        - rapidLosers
+        - topMovers
+        - lastUpdated
 
     TelegramConfig:
       type: object

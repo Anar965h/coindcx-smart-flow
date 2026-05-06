@@ -1,20 +1,9 @@
 import { TrackedToken, WhaleAlert } from "./data-store";
+import { DexPair } from "./dexscreener";
 import { randomUUID } from "crypto";
 
 const WHALE_BUY_THRESHOLD = 100_000;
 const WHALE_SELL_THRESHOLD = 100_000;
-const VOLUME_SPIKE_MULTIPLIER = 1.5;
-
-interface DexPair {
-  chainId: string;
-  pairAddress: string;
-  baseToken: { name: string; symbol: string };
-  volume?: { m5?: number; h1?: number; h24?: number };
-  liquidity?: { usd?: number };
-  priceUsd?: string;
-  priceChange?: { m5?: number; h1?: number; h24?: number };
-  txns?: { m5?: { buys?: number; sells?: number }; h1?: { buys?: number; sells?: number } };
-}
 
 interface WhaleDetectionResult {
   whaleActivity: "none" | "whale_buy" | "whale_sell" | "both";
@@ -30,9 +19,7 @@ function estimateBuySellVolumes(pair: DexPair): { buyVol: number; sellVol: numbe
   const txns5m = pair.txns?.m5;
   const vol5m = pair.volume?.m5 ?? 0;
 
-  if (!txns5m || (txns5m.buys === 0 && txns5m.sells === 0)) {
-    return { buyVol: vol5m * 0.5, sellVol: vol5m * 0.5 };
-  }
+  if (!txns5m) return { buyVol: vol5m * 0.5, sellVol: vol5m * 0.5 };
 
   const totalTxns = (txns5m.buys ?? 0) + (txns5m.sells ?? 0);
   if (totalTxns === 0) return { buyVol: vol5m * 0.5, sellVol: vol5m * 0.5 };
@@ -42,6 +29,12 @@ function estimateBuySellVolumes(pair: DexPair): { buyVol: number; sellVol: numbe
     buyVol: vol5m * buyRatio,
     sellVol: vol5m * (1 - buyRatio),
   };
+}
+
+function formatAmount(amount: number): string {
+  if (amount >= 1_000_000) return `$${(amount / 1_000_000).toFixed(2)}M`;
+  if (amount >= 1_000) return `$${(amount / 1_000).toFixed(1)}K`;
+  return `$${amount.toFixed(2)}`;
 }
 
 export function detectWhaleActivity(token: TrackedToken, pair: DexPair): WhaleDetectionResult {
@@ -69,7 +62,7 @@ export function detectWhaleActivity(token: TrackedToken, pair: DexPair): WhaleDe
       amountUsd: buyVol,
       priceUsd,
       timestamp: new Date().toISOString(),
-      description: `Whale BUY detected: $${formatAmount(buyVol)} in ${token.symbol} on ${token.chain}`,
+      description: `Whale BUY detected: ${formatAmount(buyVol)} in ${token.symbol} on ${token.chain}`,
     });
   }
 
@@ -85,7 +78,7 @@ export function detectWhaleActivity(token: TrackedToken, pair: DexPair): WhaleDe
       amountUsd: sellVol,
       priceUsd,
       timestamp: new Date().toISOString(),
-      description: `Whale SELL detected: $${formatAmount(sellVol)} in ${token.symbol} on ${token.chain}`,
+      description: `Whale SELL detected: ${formatAmount(sellVol)} in ${token.symbol} on ${token.chain}`,
     });
   }
 
@@ -100,11 +93,11 @@ export function detectWhaleActivity(token: TrackedToken, pair: DexPair): WhaleDe
       amountUsd: vol5m,
       priceUsd,
       timestamp: new Date().toISOString(),
-      description: `Volume spike in ${token.symbol}: $${formatAmount(vol5m)} in last 5m`,
+      description: `Volume spike in ${token.symbol}: ${formatAmount(vol5m)} in last 5m`,
     });
   }
 
-  if (token.liquidityChange !== null && token.liquidityChange > 20) {
+  if (token.liquidityChange5m !== null && token.liquidityChange5m > 20) {
     alerts.push({
       id: randomUUID(),
       pairAddress: token.pairAddress,
@@ -115,11 +108,11 @@ export function detectWhaleActivity(token: TrackedToken, pair: DexPair): WhaleDe
       amountUsd: liquidityUsd,
       priceUsd,
       timestamp: new Date().toISOString(),
-      description: `Liquidity added to ${token.symbol}: +${token.liquidityChange.toFixed(1)}%`,
+      description: `Liquidity added to ${token.symbol}: +${token.liquidityChange5m.toFixed(1)}%`,
     });
   }
 
-  if (token.liquidityChange !== null && token.liquidityChange < -20) {
+  if (token.liquidityChange5m !== null && token.liquidityChange5m < -20) {
     alerts.push({
       id: randomUUID(),
       pairAddress: token.pairAddress,
@@ -130,15 +123,17 @@ export function detectWhaleActivity(token: TrackedToken, pair: DexPair): WhaleDe
       amountUsd: liquidityUsd,
       priceUsd,
       timestamp: new Date().toISOString(),
-      description: `Liquidity removed from ${token.symbol}: ${token.liquidityChange.toFixed(1)}%`,
+      description: `Liquidity removed from ${token.symbol}: ${token.liquidityChange5m.toFixed(1)}%`,
     });
   }
 
   let signal: "none" | "buy" | "sell" | "neutral" = "none";
   let signalStrength = 0;
 
-  const liquidityStable = token.liquidityChange === null || Math.abs(token.liquidityChange) < 15;
-  const liquidityRemoving = token.liquidityChange !== null && token.liquidityChange < -15;
+  const liquidityStable =
+    token.liquidityChange5m === null || Math.abs(token.liquidityChange5m) < 15;
+  const liquidityRemoving =
+    token.liquidityChange5m !== null && token.liquidityChange5m < -15;
   const priceDropping = priceChange5m < -5 || priceChange24h < -20;
   const volumeIncreasing = token.volumeSpike;
 
@@ -186,10 +181,4 @@ export function detectWhaleActivity(token: TrackedToken, pair: DexPair): WhaleDe
     buyVolume: buyVol > 0 ? buyVol : null,
     sellVolume: sellVol > 0 ? sellVol : null,
   };
-}
-
-function formatAmount(amount: number): string {
-  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(2)}M`;
-  if (amount >= 1_000) return `${(amount / 1_000).toFixed(1)}K`;
-  return amount.toFixed(2);
 }

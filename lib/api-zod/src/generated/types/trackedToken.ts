@@ -16,26 +16,47 @@ export interface TrackedToken {
   /** @nullable */
   priceUsd: number | null;
   /** @nullable */
-  priceChange24h: number | null;
+  priceChange5m: number | null;
   /** @nullable */
-  volumeUsd24h: number | null;
+  priceChange1h: number | null;
+  /** @nullable */
+  priceChange24h: number | null;
   /** @nullable */
   volumeUsd5m: number | null;
   /** @nullable */
+  volumeUsd1h: number | null;
+  /** @nullable */
+  volumeUsd6h: number | null;
+  /** @nullable */
+  volumeUsd24h: number | null;
+  /** @nullable */
   liquidityUsd: number | null;
+  /** @nullable */
+  liquidityChange5m: number | null;
+  /** @nullable */
+  liquidityChange1h: number | null;
   /** @nullable */
   marketCap: number | null;
   /** @nullable */
   buyVolume5m: number | null;
   /** @nullable */
   sellVolume5m: number | null;
+  /** @nullable */
+  buys5m: number | null;
+  /** @nullable */
+  sells5m: number | null;
+  /** @nullable */
+  buys1h: number | null;
+  /** @nullable */
+  sells1h: number | null;
   volumeSpike: boolean;
   /** @nullable */
-  liquidityChange: number | null;
+  trendScore: number | null;
   whaleActivity: TrackedTokenWhaleActivity;
   signal: TrackedTokenSignal;
   /** @nullable */
   signalStrength: number | null;
   isMeme: boolean;
+  isActive: boolean;
   lastUpdated: string;
 }

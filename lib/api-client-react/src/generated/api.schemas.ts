@@ -37,27 +37,48 @@ export interface TrackedToken {
   /** @nullable */
   priceUsd: number | null;
   /** @nullable */
-  priceChange24h: number | null;
+  priceChange5m: number | null;
   /** @nullable */
-  volumeUsd24h: number | null;
+  priceChange1h: number | null;
+  /** @nullable */
+  priceChange24h: number | null;
   /** @nullable */
   volumeUsd5m: number | null;
   /** @nullable */
+  volumeUsd1h: number | null;
+  /** @nullable */
+  volumeUsd6h: number | null;
+  /** @nullable */
+  volumeUsd24h: number | null;
+  /** @nullable */
   liquidityUsd: number | null;
+  /** @nullable */
+  liquidityChange5m: number | null;
+  /** @nullable */
+  liquidityChange1h: number | null;
   /** @nullable */
   marketCap: number | null;
   /** @nullable */
   buyVolume5m: number | null;
   /** @nullable */
   sellVolume5m: number | null;
+  /** @nullable */
+  buys5m: number | null;
+  /** @nullable */
+  sells5m: number | null;
+  /** @nullable */
+  buys1h: number | null;
+  /** @nullable */
+  sells1h: number | null;
   volumeSpike: boolean;
   /** @nullable */
-  liquidityChange: number | null;
+  trendScore: number | null;
   whaleActivity: TrackedTokenWhaleActivity;
   signal: TrackedTokenSignal;
   /** @nullable */
   signalStrength: number | null;
   isMeme: boolean;
+  isActive: boolean;
   lastUpdated: string;
 }
 
@@ -115,7 +136,70 @@ export interface DashboardStats {
   whaleBuysLast1h: number;
   whaleSellsLast1h: number;
   totalVolumeTracked: number;
+  totalLiquidityTracked: number;
   lastRefreshed: string;
+}
+
+export type SmartMoneyFlowItemWhaleActivity =
+  (typeof SmartMoneyFlowItemWhaleActivity)[keyof typeof SmartMoneyFlowItemWhaleActivity];
+
+export const SmartMoneyFlowItemWhaleActivity = {
+  none: "none",
+  whale_buy: "whale_buy",
+  whale_sell: "whale_sell",
+  both: "both",
+} as const;
+
+export type SmartMoneyFlowItemDirection =
+  (typeof SmartMoneyFlowItemDirection)[keyof typeof SmartMoneyFlowItemDirection];
+
+export const SmartMoneyFlowItemDirection = {
+  inflow: "inflow",
+  outflow: "outflow",
+} as const;
+
+export interface SmartMoneyFlowItem {
+  pairAddress: string;
+  tokenName: string;
+  tokenSymbol: string;
+  chain: string;
+  /** @nullable */
+  priceUsd: number | null;
+  /** @nullable */
+  liquidityUsd: number | null;
+  /** @nullable */
+  liquidityChange5m: number | null;
+  /** @nullable */
+  liquidityChange1h: number | null;
+  /** @nullable */
+  liquidityChangeAbs: number | null;
+  /** @nullable */
+  volumeChange5m: number | null;
+  /** @nullable */
+  volumeChange1h: number | null;
+  /** @nullable */
+  volumeUsd5m: number | null;
+  /** @nullable */
+  volumeUsd1h: number | null;
+  whaleActivity: SmartMoneyFlowItemWhaleActivity;
+  direction: SmartMoneyFlowItemDirection;
+  trendScore: number;
+}
+
+export interface TopMoverCard {
+  totalLiquidityAdded: number;
+  totalLiquidityRemoved: number;
+  totalWhaleBuys: number;
+  totalWhaleSells: number;
+  topInflowToken?: SmartMoneyFlowItem;
+  topOutflowToken?: SmartMoneyFlowItem;
+}
+
+export interface SmartMoneyFlow {
+  rapidGainers: SmartMoneyFlowItem[];
+  rapidLosers: SmartMoneyFlowItem[];
+  topMovers: TopMoverCard;
+  lastUpdated: string;
 }
 
 export interface TelegramConfig {
@@ -143,25 +227,25 @@ export interface TelegramTestResult {
 
 export type GetTokensParams = {
   /**
-   * Filter by chain (e.g. solana)
    * @nullable
    */
   chain?: string | null;
   /**
-   * Minimum liquidity in USD
    * @nullable
    */
   minLiquidity?: number | null;
   /**
-   * Only show meme coins
    * @nullable
    */
   memeOnly?: boolean | null;
+  /**
+   * @nullable
+   */
+  limit?: number | null;
 };
 
 export type GetAlertsParams = {
   /**
-   * Max number of alerts to return (default 50)
    * @nullable
    */
   limit?: number | null;

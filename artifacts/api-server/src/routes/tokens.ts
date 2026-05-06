@@ -11,12 +11,13 @@ router.get("/tokens", async (req, res): Promise<void> => {
     return;
   }
 
-  const { chain, minLiquidity, memeOnly } = parsed.data;
+  const { chain, minLiquidity, memeOnly, limit } = parsed.data;
 
   const tokens = dataStore.getTokens({
     chain: chain ?? undefined,
     minLiquidity: minLiquidity ?? undefined,
     memeOnly: memeOnly ?? undefined,
+    limit: limit ?? 20,
   });
 
   res.json(GetTokensResponse.parse(tokens));

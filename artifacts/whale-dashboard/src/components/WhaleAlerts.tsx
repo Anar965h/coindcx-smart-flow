@@ -1,97 +1,137 @@
 import { useGetAlerts, getGetAlertsQueryKey } from "@workspace/api-client-react";
-import { formatCurrency, timeAgo } from "@/lib/utils";
+import { formatCurrency, timeAgo, cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Droplets } from "lucide-react";
+import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Droplets, Zap } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+
+const ALERT_CONFIG = {
+  whale_buy: {
+    icon: ArrowUpRight,
+    label: "WHALE BUY",
+    colorVar: "var(--neon-green)",
+    borderClass: "border-l-[var(--neon-green)]",
+    bgClass: "bg-[color-mix(in_srgb,var(--neon-green)_4%,transparent)]",
+  },
+  whale_sell: {
+    icon: ArrowDownRight,
+    label: "WHALE SELL",
+    colorVar: "var(--neon-red)",
+    borderClass: "border-l-[var(--neon-red)]",
+    bgClass: "bg-[color-mix(in_srgb,var(--neon-red)_4%,transparent)]",
+  },
+  volume_spike: {
+    icon: Zap,
+    label: "VOL SPIKE",
+    colorVar: "var(--neon-amber)",
+    borderClass: "border-l-[var(--neon-amber)]",
+    bgClass: "bg-[color-mix(in_srgb,var(--neon-amber)_4%,transparent)]",
+  },
+  liquidity_added: {
+    icon: Droplets,
+    label: "LIQ ADDED",
+    colorVar: "var(--neon-cyan)",
+    borderClass: "border-l-[var(--neon-cyan)]",
+    bgClass: "bg-[color-mix(in_srgb,var(--neon-cyan)_4%,transparent)]",
+  },
+  liquidity_removed: {
+    icon: AlertTriangle,
+    label: "LIQ REMOVED",
+    colorVar: "var(--neon-red)",
+    borderClass: "border-l-[var(--neon-red)]",
+    bgClass: "bg-[color-mix(in_srgb,var(--neon-red)_4%,transparent)]",
+  },
+} as const;
+
+type AlertType = keyof typeof ALERT_CONFIG;
 
 export function WhaleAlerts() {
   const { data: alerts, isLoading } = useGetAlerts({ limit: 50 }, {
     query: {
       refetchInterval: 10000,
       queryKey: getGetAlertsQueryKey({ limit: 50 }),
-    }
+    },
   });
 
-  const getAlertIcon = (type: string) => {
-    switch (type) {
-      case 'whale_buy': return <ArrowUpRight className="h-4 w-4 text-[#00ff88]" />;
-      case 'whale_sell': return <ArrowDownRight className="h-4 w-4 text-[#ff3333]" />;
-      case 'volume_spike': return <Activity className="h-4 w-4 text-[#ffb000]" />;
-      case 'liquidity_added': return <Droplets className="h-4 w-4 text-[#00e5ff]" />;
-      case 'liquidity_removed': return <AlertTriangle className="h-4 w-4 text-[#ff3333]" />;
-      default: return <Activity className="h-4 w-4 text-muted-foreground" />;
-    }
-  };
-
-  const getAlertColor = (type: string) => {
-    switch (type) {
-      case 'whale_buy': return 'border-l-[#00ff88] bg-[#00ff88]/5';
-      case 'whale_sell': return 'border-l-[#ff3333] bg-[#ff3333]/5';
-      case 'volume_spike': return 'border-l-[#ffb000] bg-[#ffb000]/5';
-      case 'liquidity_added': return 'border-l-[#00e5ff] bg-[#00e5ff]/5';
-      case 'liquidity_removed': return 'border-l-[#ff3333] bg-[#ff3333]/5';
-      default: return 'border-l-muted-foreground bg-muted/20';
-    }
-  };
-
   return (
-    <div className="bg-card border border-card-border rounded-lg flex flex-col h-full">
-      <div className="p-4 border-b border-card-border bg-black/20 flex items-center justify-between">
-        <h2 className="text-sm font-bold text-foreground flex items-center gap-2 uppercase tracking-wider">
-          <Activity className="h-4 w-4 text-primary" />
-          Live Whale Feed
-        </h2>
-        <span className="relative flex h-3 w-3">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
-        </span>
+    <div className="glass-card rounded-xl flex flex-col h-full overflow-hidden">
+      <div className="px-4 py-3 border-b border-[var(--glass-border)] flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Activity className="h-4 w-4 neon-green" />
+          <h2 className="text-sm font-bold font-mono uppercase tracking-wider text-foreground">
+            Live Whale Feed
+          </h2>
+        </div>
+        <div className="live-dot" />
       </div>
-      
+
       <ScrollArea className="flex-1">
-        <div className="p-3 flex flex-col gap-2">
+        <div className="p-3 flex flex-col gap-1.5">
           {isLoading ? (
-            [...Array(10)].map((_, i) => (
-              <div key={i} className="p-3 rounded-md border border-card-border bg-background/50">
+            [...Array(8)].map((_, i) => (
+              <div key={i} className="p-3 rounded-lg glass-card">
                 <div className="flex justify-between mb-2">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-4 w-12" />
+                  <Skeleton className="h-4 w-20" />
+                  <Skeleton className="h-3 w-10" />
                 </div>
-                <Skeleton className="h-3 w-full mt-2" />
+                <Skeleton className="h-3 w-full" />
               </div>
             ))
           ) : alerts?.length === 0 ? (
-            <div className="text-center p-8 text-muted-foreground font-mono text-sm">
-              No recent alerts detected.
+            <div className="text-center p-8 text-muted-foreground font-mono text-xs">
+              Monitoring for whale activity...
             </div>
           ) : (
-            alerts?.map(alert => (
-              <div 
-                key={alert.id} 
-                className={`p-3 rounded-r-md border-y border-r border-card-border border-l-2 ${getAlertColor(alert.type)} transition-colors hover:bg-white/5`}
-              >
-                <div className="flex justify-between items-start mb-1">
-                  <div className="flex items-center gap-2">
-                    {getAlertIcon(alert.type)}
-                    <span className="font-mono font-bold text-sm">{alert.tokenSymbol}</span>
-                    <span className="text-[10px] text-muted-foreground font-mono uppercase bg-background px-1 rounded">{alert.chain}</span>
+            alerts?.map((alert) => {
+              const config = ALERT_CONFIG[alert.type as AlertType] ?? ALERT_CONFIG.whale_buy;
+              const Icon = config.icon;
+              return (
+                <div
+                  key={alert.id}
+                  className={cn(
+                    "p-2.5 rounded-r-lg border-y border-r border-[var(--glass-border)] border-l-2 slide-in transition-all duration-200 hover:bg-white/5",
+                    config.borderClass,
+                    config.bgClass
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Icon className="h-3.5 w-3.5 flex-shrink-0" style={{ color: config.colorVar }} />
+                      <span className="font-mono font-bold text-sm text-foreground truncate">{alert.tokenSymbol}</span>
+                      <span
+                        className="text-[9px] font-bold font-mono px-1 py-0 rounded flex-shrink-0"
+                        style={{
+                          color: config.colorVar,
+                          background: `color-mix(in srgb, ${config.colorVar} 12%, transparent)`,
+                        }}
+                      >
+                        {config.label}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground font-mono bg-background/50 px-1 rounded flex-shrink-0">
+                        {alert.chain}
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground font-mono flex-shrink-0">{timeAgo(alert.timestamp)}</span>
                   </div>
-                  <span className="text-xs text-muted-foreground font-mono">{timeAgo(alert.timestamp)}</span>
-                </div>
-                
-                <div className="font-mono text-xs text-foreground/80 mt-1">
-                  {alert.description}
-                </div>
-                
-                <div className="flex justify-between mt-2 pt-2 border-t border-card-border/50">
-                  <div className="font-mono text-xs">
-                    <span className="text-muted-foreground">Amt:</span> <span className="font-bold">{formatCurrency(alert.amountUsd)}</span>
+
+                  <div className="font-mono text-[10px] text-foreground/70 mb-1.5 leading-relaxed">
+                    {alert.description}
                   </div>
-                  <div className="font-mono text-xs">
-                    <span className="text-muted-foreground">Px:</span> <span>{formatCurrency(alert.priceUsd)}</span>
+
+                  <div className="flex gap-3 pt-1.5 border-t border-[var(--glass-border)]">
+                    <div className="font-mono text-[10px]">
+                      <span className="text-muted-foreground">Amt: </span>
+                      <span className="font-bold" style={{ color: config.colorVar }}>
+                        {formatCurrency(alert.amountUsd)}
+                      </span>
+                    </div>
+                    <div className="font-mono text-[10px]">
+                      <span className="text-muted-foreground">Price: </span>
+                      <span className="text-foreground">{formatCurrency(alert.priceUsd)}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </ScrollArea>

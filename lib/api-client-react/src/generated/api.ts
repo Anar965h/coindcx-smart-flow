@@ -21,6 +21,7 @@ import type {
   GetAlertsParams,
   GetTokensParams,
   HealthStatus,
+  SmartMoneyFlow,
   TelegramConfig,
   TelegramTestResult,
   TrackedToken,
@@ -39,7 +40,6 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {
@@ -115,7 +115,6 @@ export function useHealthCheck<
 }
 
 /**
- * Returns current token data from Dexscreener with whale activity and signals
  * @summary Get tracked tokens with whale data
  */
 export const getGetTokensUrl = (params?: GetTokensParams) => {
@@ -210,7 +209,6 @@ export function useGetTokens<
 }
 
 /**
- * Returns the most recent whale buy/sell alerts
  * @summary Get recent whale alerts
  */
 export const getGetAlertsUrl = (params?: GetAlertsParams) => {
@@ -305,7 +303,6 @@ export function useGetAlerts<
 }
 
 /**
- * Returns active trading signals derived from whale activity
  * @summary Get current BUY/SELL signals
  */
 export const getGetSignalsUrl = () => {
@@ -381,7 +378,6 @@ export function useGetSignals<
 }
 
 /**
- * Returns summary stats for the dashboard header
  * @summary Get dashboard statistics
  */
 export const getGetStatsUrl = () => {
@@ -440,6 +436,82 @@ export function useGetStats<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns top liquidity gainers and losers with multi-timeframe volume data
+ * @summary Get smart money flow data
+ */
+export const getGetSmartMoneyUrl = () => {
+  return `/api/smart-money`;
+};
+
+export const getSmartMoney = async (
+  options?: RequestInit,
+): Promise<SmartMoneyFlow> => {
+  return customFetch<SmartMoneyFlow>(getGetSmartMoneyUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSmartMoneyQueryKey = () => {
+  return [`/api/smart-money`] as const;
+};
+
+export const getGetSmartMoneyQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSmartMoney>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSmartMoney>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSmartMoneyQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSmartMoney>>> = ({
+    signal,
+  }) => getSmartMoney({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSmartMoney>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSmartMoneyQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSmartMoney>>
+>;
+export type GetSmartMoneyQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get smart money flow data
+ */
+
+export function useGetSmartMoney<
+  TData = Awaited<ReturnType<typeof getSmartMoney>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSmartMoney>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSmartMoneyQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
