@@ -3,13 +3,23 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Crypto Whale Alert Dashboard API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: tokens
+    description: Token tracking and whale detection
+  - name: alerts
+    description: Whale alerts
+  - name: signals
+    description: BUY/SELL signals
+  - name: stats
+    description: Dashboard statistics
+  - name: telegram
+    description: Telegram integration
 paths:
   /healthz:
     get:
@@ -24,6 +34,134 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /tokens:
+    get:
+      operationId: getTokens
+      tags: [tokens]
+      summary: Get tracked tokens with whale data
+      description: Returns current token data from Dexscreener with whale activity and signals
+      parameters:
+        - name: chain
+          in: query
+          schema:
+            type: ["string", "null"]
+          description: Filter by chain (e.g. solana)
+        - name: minLiquidity
+          in: query
+          schema:
+            type: ["number", "null"]
+          description: Minimum liquidity in USD
+        - name: memeOnly
+          in: query
+          schema:
+            type: ["boolean", "null"]
+          description: Only show meme coins
+      responses:
+        "200":
+          description: List of tracked tokens
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TrackedToken"
+
+  /alerts:
+    get:
+      operationId: getAlerts
+      tags: [alerts]
+      summary: Get recent whale alerts
+      description: Returns the most recent whale buy/sell alerts
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: ["integer", "null"]
+          description: Max number of alerts to return (default 50)
+      responses:
+        "200":
+          description: List of whale alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhaleAlert"
+
+  /signals:
+    get:
+      operationId: getSignals
+      tags: [signals]
+      summary: Get current BUY/SELL signals
+      description: Returns active trading signals derived from whale activity
+      responses:
+        "200":
+          description: List of active signals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TradeSignal"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: Get dashboard statistics
+      description: Returns summary stats for the dashboard header
+      responses:
+        "200":
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /telegram/config:
+    get:
+      operationId: getTelegramConfig
+      tags: [telegram]
+      summary: Get Telegram configuration status
+      responses:
+        "200":
+          description: Telegram configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramConfig"
+    post:
+      operationId: updateTelegramConfig
+      tags: [telegram]
+      summary: Update Telegram configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTelegramConfigBody"
+      responses:
+        "200":
+          description: Updated configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramConfig"
+
+  /telegram/test:
+    post:
+      operationId: testTelegramAlert
+      tags: [telegram]
+      summary: Send a test Telegram alert
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelegramTestResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +172,209 @@ components:
       required:
         - status
 
+    TrackedToken:
+      type: object
+      properties:
+        pairAddress:
+          type: string
+        name:
+          type: string
+        symbol:
+          type: string
+        chain:
+          type: string
+        priceUsd:
+          type: ["number", "null"]
+        priceChange24h:
+          type: ["number", "null"]
+        volumeUsd24h:
+          type: ["number", "null"]
+        volumeUsd5m:
+          type: ["number", "null"]
+        liquidityUsd:
+          type: ["number", "null"]
+        marketCap:
+          type: ["number", "null"]
+        buyVolume5m:
+          type: ["number", "null"]
+        sellVolume5m:
+          type: ["number", "null"]
+        volumeSpike:
+          type: boolean
+        liquidityChange:
+          type: ["number", "null"]
+        whaleActivity:
+          type: string
+          enum: [none, whale_buy, whale_sell, both]
+        signal:
+          type: string
+          enum: [none, buy, sell, neutral]
+        signalStrength:
+          type: ["number", "null"]
+        isMeme:
+          type: boolean
+        lastUpdated:
+          type: string
+      required:
+        - pairAddress
+        - name
+        - symbol
+        - chain
+        - priceUsd
+        - priceChange24h
+        - volumeUsd24h
+        - volumeUsd5m
+        - liquidityUsd
+        - marketCap
+        - buyVolume5m
+        - sellVolume5m
+        - volumeSpike
+        - liquidityChange
+        - whaleActivity
+        - signal
+        - signalStrength
+        - isMeme
+        - lastUpdated
+
+    WhaleAlert:
+      type: object
+      properties:
+        id:
+          type: string
+        pairAddress:
+          type: string
+        tokenName:
+          type: string
+        tokenSymbol:
+          type: string
+        chain:
+          type: string
+        type:
+          type: string
+          enum: [whale_buy, whale_sell, volume_spike, liquidity_added, liquidity_removed]
+        amountUsd:
+          type: number
+        priceUsd:
+          type: number
+        timestamp:
+          type: string
+        description:
+          type: string
+      required:
+        - id
+        - pairAddress
+        - tokenName
+        - tokenSymbol
+        - chain
+        - type
+        - amountUsd
+        - priceUsd
+        - timestamp
+        - description
+
+    TradeSignal:
+      type: object
+      properties:
+        pairAddress:
+          type: string
+        tokenName:
+          type: string
+        tokenSymbol:
+          type: string
+        chain:
+          type: string
+        signal:
+          type: string
+          enum: [buy, sell]
+        strength:
+          type: number
+        reasons:
+          type: array
+          items:
+            type: string
+        priceUsd:
+          type: ["number", "null"]
+        timestamp:
+          type: string
+      required:
+        - pairAddress
+        - tokenName
+        - tokenSymbol
+        - chain
+        - signal
+        - strength
+        - reasons
+        - priceUsd
+        - timestamp
+
+    DashboardStats:
+      type: object
+      properties:
+        totalTokensTracked:
+          type: integer
+        activeSignals:
+          type: integer
+        buySignals:
+          type: integer
+        sellSignals:
+          type: integer
+        whaleAlertsLast1h:
+          type: integer
+        whaleBuysLast1h:
+          type: integer
+        whaleSellsLast1h:
+          type: integer
+        totalVolumeTracked:
+          type: number
+        lastRefreshed:
+          type: string
+      required:
+        - totalTokensTracked
+        - activeSignals
+        - buySignals
+        - sellSignals
+        - whaleAlertsLast1h
+        - whaleBuysLast1h
+        - whaleSellsLast1h
+        - totalVolumeTracked
+        - lastRefreshed
+
+    TelegramConfig:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        chatId:
+          type: ["string", "null"]
+        alertsEnabled:
+          type: boolean
+        minAlertAmount:
+          type: number
+      required:
+        - configured
+        - chatId
+        - alertsEnabled
+        - minAlertAmount
+
+    UpdateTelegramConfigBody:
+      type: object
+      properties:
+        botToken:
+          type: ["string", "null"]
+        chatId:
+          type: ["string", "null"]
+        alertsEnabled:
+          type: boolean
+        minAlertAmount:
+          type: ["number", "null"]
+
+    TelegramTestResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+        - message
