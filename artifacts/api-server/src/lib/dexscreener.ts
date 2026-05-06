@@ -9,8 +9,8 @@ const MEME_KEYWORDS = [
   "pepe", "doge", "shib", "floki", "meme", "inu", "moon", "elon", "pump",
   "bonk", "wif", "bome", "myro", "popcat", "cat", "frog", "ape", "chad",
   "wojak", "cope", "snek", "brett", "toshi", "mog", "neiro", "turbo",
-  "hamster", "rat", "duck", "goat", "bat", "pnut", "baby", "cum", "gme",
-  "safe", "rocket", "diamond", "hands", "yolo",
+  "hamster", "rat", "duck", "goat", "bat", "pnut", "baby", "gme",
+  "safe", "rocket", "diamond", "hands", "yolo", "goreng", "fun", "wow",
 ];
 
 function isMemeToken(name: string, symbol: string): boolean {
@@ -18,11 +18,14 @@ function isMemeToken(name: string, symbol: string): boolean {
   return MEME_KEYWORDS.some((kw) => combined.includes(kw));
 }
 
-async function fetchWithTimeout(url: string, timeoutMs = 8000): Promise<Response> {
+async function fetchWithTimeout(url: string, timeoutMs = 10000): Promise<Response> {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal });
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { "Accept": "application/json" },
+    });
     clearTimeout(id);
     return res;
   } catch (err) {
@@ -42,112 +45,85 @@ interface DexPair {
   volume?: { m5?: number; h1?: number; h6?: number; h24?: number };
   liquidity?: { usd?: number };
   marketCap?: number;
-  txns?: { m5?: { buys?: number; sells?: number }; h1?: { buys?: number; sells?: number } };
+  fdv?: number;
+  txns?: {
+    m5?: { buys?: number; sells?: number };
+    h1?: { buys?: number; sells?: number };
+  };
 }
 
-async function fetchTrendingPairs(): Promise<DexPair[]> {
-  const urls = [
-    `${DEXSCREENER_BASE}/token-boosts/top/v1`,
-    `${DEXSCREENER_BASE}/token-profiles/latest/v1`,
-  ];
+interface BoostToken {
+  chainId: string;
+  tokenAddress: string;
+}
 
-  const results: DexPair[] = [];
+async function fetchBoostTokenPairs(): Promise<DexPair[]> {
+  try {
+    const res = await fetchWithTimeout(`${DEXSCREENER_BASE}/token-boosts/top/v1`);
+    if (!res.ok) {
+      logger.warn({ status: res.status }, "token-boosts endpoint returned non-OK");
+      return [];
+    }
+    const boosts = await res.json() as BoostToken[];
+    if (!Array.isArray(boosts)) return [];
 
-  for (const url of urls) {
-    try {
-      const res = await fetchWithTimeout(url);
-      if (!res.ok) continue;
-      const data = await res.json() as { pairs?: DexPair[]; tokenAddress?: string; chainId?: string }[];
-      if (Array.isArray(data)) {
-        for (const item of data) {
-          if (item.tokenAddress && item.chainId) {
-            const pairRes = await fetchWithTimeout(
-              `${DEXSCREENER_BASE}/dex/tokens/${item.tokenAddress}`
-            );
-            if (pairRes.ok) {
-              const pairData = await pairRes.json() as { pairs?: DexPair[] };
-              if (pairData.pairs) results.push(...pairData.pairs);
-            }
-          }
+    const solanBoosts = boosts
+      .filter((b) => b.chainId === "solana" && b.tokenAddress)
+      .slice(0, 10);
+
+    const pairs: DexPair[] = [];
+    await Promise.allSettled(
+      solanBoosts.map(async (b) => {
+        try {
+          const r = await fetchWithTimeout(
+            `${DEXSCREENER_BASE}/latest/dex/tokens/${b.tokenAddress}`
+          );
+          if (!r.ok) return;
+          const data = await r.json() as { pairs?: DexPair[] };
+          if (data.pairs) pairs.push(...data.pairs.slice(0, 3));
+        } catch (err) {
+          logger.warn({ err, token: b.tokenAddress }, "Failed to fetch boost token pairs");
         }
-      }
-    } catch (err) {
-      logger.warn({ err, url }, "Failed to fetch from dexscreener url");
-    }
+      })
+    );
+    return pairs;
+  } catch (err) {
+    logger.warn({ err }, "Failed to fetch token boosts");
+    return [];
   }
-
-  return results;
 }
 
-async function fetchSolanaMemePairs(): Promise<DexPair[]> {
-  const searchTerms = ["solana", "sol"];
-  const results: DexPair[] = [];
-
-  for (const term of searchTerms) {
-    try {
-      const res = await fetchWithTimeout(
-        `${DEXSCREENER_BASE}/dex/search?q=${term}`
-      );
-      if (!res.ok) continue;
-      const data = await res.json() as { pairs?: DexPair[] };
-      if (data.pairs) {
-        const solanaPairs = data.pairs.filter(
-          (p) => p.chainId === "solana" && (p.liquidity?.usd ?? 0) > 10000
-        );
-        results.push(...solanaPairs);
-      }
-    } catch (err) {
-      logger.warn({ err, term }, "Failed to fetch solana pairs");
-    }
+async function fetchSearchPairs(query: string, chainFilter = "solana"): Promise<DexPair[]> {
+  try {
+    const res = await fetchWithTimeout(
+      `${DEXSCREENER_BASE}/latest/dex/search?q=${encodeURIComponent(query)}`
+    );
+    if (!res.ok) return [];
+    const data = await res.json() as { pairs?: DexPair[] };
+    if (!data.pairs) return [];
+    return data.pairs.filter(
+      (p) =>
+        p.chainId === chainFilter &&
+        (p.liquidity?.usd ?? 0) > 5000 &&
+        (p.volume?.h24 ?? 0) > 500
+    );
+  } catch (err) {
+    logger.warn({ err, query }, "Failed to fetch search pairs");
+    return [];
   }
-
-  return results;
 }
 
-async function fetchTopPairsByChain(chain: string, limit = 50): Promise<DexPair[]> {
-  const queries = ["meme", "pepe", "doge", "cat", "bonk", "wif"];
-  const results: DexPair[] = [];
-
-  for (const q of queries) {
-    try {
-      const res = await fetchWithTimeout(
-        `${DEXSCREENER_BASE}/dex/search?q=${q}`
-      );
-      if (!res.ok) continue;
-      const data = await res.json() as { pairs?: DexPair[] };
-      if (data.pairs) {
-        const filtered = data.pairs.filter(
-          (p) =>
-            p.chainId === chain &&
-            (p.liquidity?.usd ?? 0) > 5000 &&
-            (p.volume?.h24 ?? 0) > 1000
-        );
-        results.push(...filtered);
-      }
-    } catch (err) {
-      logger.warn({ err, q }, "Failed to fetch pairs for query");
-    }
-  }
-
-  const seen = new Set<string>();
-  return results
-    .filter((p) => {
-      if (seen.has(p.pairAddress)) return false;
-      seen.add(p.pairAddress);
-      return true;
-    })
-    .slice(0, limit);
-}
-
-function pairToToken(pair: DexPair, prevVolume5m?: number): TrackedToken {
+function pairToToken(pair: DexPair): TrackedToken {
   const vol5m = pair.volume?.m5 ?? 0;
-  const prevVol = prevVolume5m ?? vol5m;
+  const prevVol = dataStore.getPrevVolume5m(pair.pairAddress) ?? vol5m;
   const volumeSpike = prevVol > 0 && vol5m > prevVol * 1.5;
 
   const prevLiqUsd = dataStore.getPrevLiquidity(pair.pairAddress);
   const liquidityUsd = pair.liquidity?.usd ?? null;
   const liquidityChange =
-    prevLiqUsd && liquidityUsd ? ((liquidityUsd - prevLiqUsd) / prevLiqUsd) * 100 : null;
+    prevLiqUsd != null && liquidityUsd != null && prevLiqUsd > 0
+      ? ((liquidityUsd - prevLiqUsd) / prevLiqUsd) * 100
+      : null;
 
   return {
     pairAddress: pair.pairAddress,
@@ -159,7 +135,7 @@ function pairToToken(pair: DexPair, prevVolume5m?: number): TrackedToken {
     volumeUsd24h: pair.volume?.h24 ?? null,
     volumeUsd5m: vol5m,
     liquidityUsd,
-    marketCap: pair.marketCap ?? null,
+    marketCap: pair.marketCap ?? pair.fdv ?? null,
     buyVolume5m: null,
     sellVolume5m: null,
     volumeSpike,
@@ -172,16 +148,22 @@ function pairToToken(pair: DexPair, prevVolume5m?: number): TrackedToken {
   };
 }
 
+const MEME_SEARCH_QUERIES = ["bonk", "wif", "pepe", "meme", "cat", "dog"];
+
 export async function refreshTokenData(): Promise<void> {
   logger.info("Refreshing token data from Dexscreener");
 
   try {
-    const [solanaPairs, topPairs] = await Promise.all([
-      fetchSolanaMemePairs(),
-      fetchTopPairsByChain("solana", 50),
+    const [boostPairs, ...searchResults] = await Promise.all([
+      fetchBoostTokenPairs(),
+      ...MEME_SEARCH_QUERIES.map((q) => fetchSearchPairs(q, "solana")),
     ]);
 
-    const allPairs = [...solanaPairs, ...topPairs];
+    const allPairs = [
+      ...boostPairs,
+      ...searchResults.flat(),
+    ];
+
     const seen = new Set<string>();
     const uniquePairs = allPairs.filter((p) => {
       if (seen.has(p.pairAddress)) return false;
@@ -189,12 +171,13 @@ export async function refreshTokenData(): Promise<void> {
       return true;
     });
 
+    logger.info({ raw: uniquePairs.length }, "Raw pairs fetched");
+
     const tokens: TrackedToken[] = [];
     const newAlerts: WhaleAlert[] = [];
 
-    for (const pair of uniquePairs.slice(0, 100)) {
-      const prevVol5m = dataStore.getPrevVolume5m(pair.pairAddress);
-      const token = pairToToken(pair, prevVol5m);
+    for (const pair of uniquePairs.slice(0, 120)) {
+      const token = pairToToken(pair);
 
       const whaleResult = detectWhaleActivity(token, pair);
       token.whaleActivity = whaleResult.whaleActivity;
@@ -203,7 +186,7 @@ export async function refreshTokenData(): Promise<void> {
       token.buyVolume5m = whaleResult.buyVolume;
       token.sellVolume5m = whaleResult.sellVolume;
 
-      if (pair.liquidity?.usd) {
+      if (pair.liquidity?.usd != null) {
         dataStore.setPrevLiquidity(pair.pairAddress, pair.liquidity.usd);
       }
       if (pair.volume?.m5 != null) {
@@ -215,13 +198,13 @@ export async function refreshTokenData(): Promise<void> {
         dataStore.addAlert(alert);
       }
 
-      if (whaleResult.signal !== "none" && whaleResult.signal !== "neutral") {
+      if (whaleResult.signal === "buy" || whaleResult.signal === "sell") {
         dataStore.updateSignal({
           pairAddress: token.pairAddress,
           tokenName: token.name,
           tokenSymbol: token.symbol,
           chain: token.chain,
-          signal: whaleResult.signal as "buy" | "sell",
+          signal: whaleResult.signal,
           strength: whaleResult.signalStrength ?? 0,
           reasons: whaleResult.signalReasons,
           priceUsd: token.priceUsd,
@@ -247,7 +230,10 @@ export async function refreshTokenData(): Promise<void> {
       }
     }
 
-    logger.info({ tokenCount: tokens.length, alertCount: newAlerts.length }, "Refresh complete");
+    logger.info(
+      { tokenCount: tokens.length, alertCount: newAlerts.length },
+      "Refresh complete"
+    );
   } catch (err) {
     logger.error({ err }, "Error refreshing token data");
   }

@@ -12,7 +12,7 @@ version = "1.0.0"
 [[services]]
 name = "web"
 paths = [ "/" ]
-localPort = 26103
+localPort = 5000
 
 [services.development]
 run = "pnpm --filter @workspace/whale-dashboard run dev"
@@ -27,5 +27,5 @@ from = "/*"
 to = "/index.html"
 
 [services.env]
-PORT = "26103"
+PORT = "5000"
 BASE_PATH = "/"
