@@ -17,6 +17,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  CoinDCXOverview,
   DashboardStats,
   GetAlertsParams,
   GetTokensParams,
@@ -512,6 +513,82 @@ export function useGetSmartMoney<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetSmartMoneyQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Returns top gainers/losers from CoinDCX and compares flow vs global Dexscreener data
+ * @summary Get CoinDCX exchange overview with flow comparison
+ */
+export const getGetCoinDCXOverviewUrl = () => {
+  return `/api/coindcx/overview`;
+};
+
+export const getCoinDCXOverview = async (
+  options?: RequestInit,
+): Promise<CoinDCXOverview> => {
+  return customFetch<CoinDCXOverview>(getGetCoinDCXOverviewUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetCoinDCXOverviewQueryKey = () => {
+  return [`/api/coindcx/overview`] as const;
+};
+
+export const getGetCoinDCXOverviewQueryOptions = <
+  TData = Awaited<ReturnType<typeof getCoinDCXOverview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCoinDCXOverview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetCoinDCXOverviewQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getCoinDCXOverview>>
+  > = ({ signal }) => getCoinDCXOverview({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getCoinDCXOverview>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetCoinDCXOverviewQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getCoinDCXOverview>>
+>;
+export type GetCoinDCXOverviewQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get CoinDCX exchange overview with flow comparison
+ */
+
+export function useGetCoinDCXOverview<
+  TData = Awaited<ReturnType<typeof getCoinDCXOverview>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getCoinDCXOverview>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCoinDCXOverviewQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

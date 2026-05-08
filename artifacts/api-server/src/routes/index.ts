@@ -6,6 +6,7 @@ import signalsRouter from "./signals";
 import statsRouter from "./stats";
 import telegramRouter from "./telegram";
 import smartMoneyRouter from "./smart-money";
+import coinDCXRouter from "./coindcx";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(signalsRouter);
 router.use(statsRouter);
 router.use(telegramRouter);
 router.use(smartMoneyRouter);
+router.use(coinDCXRouter);
 
 export default router;

@@ -22,6 +22,8 @@ tags:
     description: Telegram integration
   - name: smart-money
     description: Smart money flow tracking
+  - name: coindcx
+    description: CoinDCX exchange data and flow analysis
 paths:
   /healthz:
     get:
@@ -129,6 +131,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SmartMoneyFlow"
+
+  /coindcx/overview:
+    get:
+      operationId: getCoinDCXOverview
+      tags: [coindcx]
+      summary: Get CoinDCX exchange overview with flow comparison
+      description: Returns top gainers/losers from CoinDCX and compares flow vs global Dexscreener data
+      responses:
+        "200":
+          description: CoinDCX overview with flow comparison
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinDCXOverview"
 
   /telegram/config:
     get:
@@ -481,6 +497,102 @@ components:
         - rapidGainers
         - rapidLosers
         - topMovers
+        - lastUpdated
+
+    CoinDCXTicker:
+      type: object
+      properties:
+        symbol:
+          type: string
+        market:
+          type: string
+        lastPriceInr:
+          type: number
+        change24h:
+          type: number
+        high24h:
+          type: number
+        low24h:
+          type: number
+        volume24h:
+          type: number
+        bid:
+          type: number
+        ask:
+          type: number
+      required:
+        - symbol
+        - market
+        - lastPriceInr
+        - change24h
+        - high24h
+        - low24h
+        - volume24h
+        - bid
+        - ask
+
+    FlowComparisonItem:
+      type: object
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        coinDcxFlowPct:
+          type: number
+        globalFlowPct:
+          type: ["number", "null"]
+        coinDcxChange24h:
+          type: number
+        coinDcxVolume24h:
+          type: number
+        coinDcxLastPrice:
+          type: number
+        globalLiquidityUsd:
+          type: ["number", "null"]
+        globalVolumeUsd24h:
+          type: ["number", "null"]
+        globalPriceChange24h:
+          type: ["number", "null"]
+        signal:
+          type: string
+          enum: [strong_buy, buy, neutral, sell, strong_sell]
+        listedOnCoinDCX:
+          type: boolean
+      required:
+        - symbol
+        - name
+        - coinDcxFlowPct
+        - coinDcxChange24h
+        - coinDcxVolume24h
+        - coinDcxLastPrice
+        - signal
+        - listedOnCoinDCX
+
+    CoinDCXOverview:
+      type: object
+      properties:
+        gainers:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoinDCXTicker"
+        losers:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoinDCXTicker"
+        flowComparison:
+          type: array
+          items:
+            $ref: "#/components/schemas/FlowComparisonItem"
+        totalListed:
+          type: integer
+        lastUpdated:
+          type: string
+      required:
+        - gainers
+        - losers
+        - flowComparison
+        - totalListed
         - lastUpdated
 
     TelegramConfig:

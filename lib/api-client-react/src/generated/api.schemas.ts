@@ -202,6 +202,56 @@ export interface SmartMoneyFlow {
   lastUpdated: string;
 }
 
+export interface CoinDCXTicker {
+  symbol: string;
+  market: string;
+  lastPriceInr: number;
+  change24h: number;
+  high24h: number;
+  low24h: number;
+  volume24h: number;
+  bid: number;
+  ask: number;
+}
+
+export type FlowComparisonItemSignal =
+  (typeof FlowComparisonItemSignal)[keyof typeof FlowComparisonItemSignal];
+
+export const FlowComparisonItemSignal = {
+  strong_buy: "strong_buy",
+  buy: "buy",
+  neutral: "neutral",
+  sell: "sell",
+  strong_sell: "strong_sell",
+} as const;
+
+export interface FlowComparisonItem {
+  symbol: string;
+  name: string;
+  coinDcxFlowPct: number;
+  /** @nullable */
+  globalFlowPct?: number | null;
+  coinDcxChange24h: number;
+  coinDcxVolume24h: number;
+  coinDcxLastPrice: number;
+  /** @nullable */
+  globalLiquidityUsd?: number | null;
+  /** @nullable */
+  globalVolumeUsd24h?: number | null;
+  /** @nullable */
+  globalPriceChange24h?: number | null;
+  signal: FlowComparisonItemSignal;
+  listedOnCoinDCX: boolean;
+}
+
+export interface CoinDCXOverview {
+  gainers: CoinDCXTicker[];
+  losers: CoinDCXTicker[];
+  flowComparison: FlowComparisonItem[];
+  totalListed: number;
+  lastUpdated: string;
+}
+
 export interface TelegramConfig {
   configured: boolean;
   /** @nullable */

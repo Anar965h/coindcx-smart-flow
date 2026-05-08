@@ -5,8 +5,10 @@ import { ActiveSignals } from "@/components/ActiveSignals";
 import { TelegramConfigPanel } from "@/components/TelegramConfigPanel";
 import { SmartMoneyFlow } from "@/components/SmartMoneyFlow";
 import { RapidMovers } from "@/components/RapidMovers";
+import { CoinDCXPanel } from "@/components/CoinDCXPanel";
+import { FlowComparison } from "@/components/FlowComparison";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { Activity } from "lucide-react";
+import { Activity, IndianRupee } from "lucide-react";
 
 export default function Dashboard() {
   return (
@@ -17,13 +19,13 @@ export default function Dashboard() {
           <div
             className="relative p-2 rounded-lg"
             style={{
-              background: "color-mix(in srgb, var(--neon-green) 10%, transparent)",
-              border: "1px solid color-mix(in srgb, var(--neon-green) 20%, transparent)",
+              background: "color-mix(in srgb, var(--neon-blue) 10%, transparent)",
+              border: "1px solid color-mix(in srgb, var(--neon-blue) 22%, transparent)",
             }}
           >
-            <Activity className="h-5 w-5 neon-green" />
+            <IndianRupee className="h-5 w-5" style={{ color: "var(--neon-blue)" }} />
             <span
-              className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full"
+              className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full animate-pulse"
               style={{
                 background: "var(--neon-green)",
                 boxShadow: "0 0 6px var(--neon-green)",
@@ -31,12 +33,37 @@ export default function Dashboard() {
             />
           </div>
           <div>
-            <h1 className="font-bold text-base tracking-tight font-mono neon-green">
-              WHALE_ALERT_TERM
+            <h1 className="font-bold text-base tracking-tight font-mono" style={{ color: "var(--neon-blue)" }}>
+              COINDCX_TERMINAL
             </h1>
             <p className="text-[9px] text-muted-foreground font-mono uppercase tracking-widest">
-              v2.1.0 // LIVE
+              Smart Money Flow // LIVE
             </p>
+          </div>
+
+          {/* Source pills */}
+          <div className="hidden md:flex items-center gap-1.5 ml-2">
+            <span
+              className="text-[8px] font-mono font-bold px-2 py-0.5 rounded-full"
+              style={{
+                background: "color-mix(in srgb, var(--neon-blue) 12%, transparent)",
+                border: "1px solid color-mix(in srgb, var(--neon-blue) 25%, transparent)",
+                color: "var(--neon-blue)",
+              }}
+            >
+              CoinDCX
+            </span>
+            <span
+              className="text-[8px] font-mono font-bold px-2 py-0.5 rounded-full"
+              style={{
+                background: "color-mix(in srgb, var(--neon-purple) 12%, transparent)",
+                border: "1px solid color-mix(in srgb, var(--neon-purple) 25%, transparent)",
+                color: "var(--neon-purple)",
+              }}
+            >
+              Dexscreener
+            </span>
+            <Activity className="h-3 w-3 text-muted-foreground animate-pulse" />
           </div>
         </div>
 
@@ -51,13 +78,19 @@ export default function Dashboard() {
         {/* 1 — Stats Row */}
         <StatsHeader />
 
-        {/* 2 — Smart Money Flow */}
+        {/* 2 — CoinDCX Top Gainers / Losers */}
+        <CoinDCXPanel />
+
+        {/* 3 — CoinDCX vs Global Smart Flow comparison */}
+        <FlowComparison />
+
+        {/* 4 — Dex Smart Money Flow (liquidity-based) */}
         <SmartMoneyFlow />
 
-        {/* 3 — Rapid Gainers & Losers */}
+        {/* 5 — Rapid Gainers & Losers (Dex 5m) */}
         <RapidMovers />
 
-        {/* 4 — Market Table + Sidebar */}
+        {/* 6 — Market Table + Sidebar */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
           {/* Token Table (3/4 width) */}
           <div className="lg:col-span-3">

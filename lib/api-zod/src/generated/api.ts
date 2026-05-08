@@ -212,6 +212,57 @@ export const GetSmartMoneyResponse = zod.object({
 });
 
 /**
+ * Returns top gainers/losers from CoinDCX and compares flow vs global Dexscreener data
+ * @summary Get CoinDCX exchange overview with flow comparison
+ */
+export const GetCoinDCXOverviewResponse = zod.object({
+  gainers: zod.array(
+    zod.object({
+      symbol: zod.string(),
+      market: zod.string(),
+      lastPriceInr: zod.number(),
+      change24h: zod.number(),
+      high24h: zod.number(),
+      low24h: zod.number(),
+      volume24h: zod.number(),
+      bid: zod.number(),
+      ask: zod.number(),
+    }),
+  ),
+  losers: zod.array(
+    zod.object({
+      symbol: zod.string(),
+      market: zod.string(),
+      lastPriceInr: zod.number(),
+      change24h: zod.number(),
+      high24h: zod.number(),
+      low24h: zod.number(),
+      volume24h: zod.number(),
+      bid: zod.number(),
+      ask: zod.number(),
+    }),
+  ),
+  flowComparison: zod.array(
+    zod.object({
+      symbol: zod.string(),
+      name: zod.string(),
+      coinDcxFlowPct: zod.number(),
+      globalFlowPct: zod.number().nullish(),
+      coinDcxChange24h: zod.number(),
+      coinDcxVolume24h: zod.number(),
+      coinDcxLastPrice: zod.number(),
+      globalLiquidityUsd: zod.number().nullish(),
+      globalVolumeUsd24h: zod.number().nullish(),
+      globalPriceChange24h: zod.number().nullish(),
+      signal: zod.enum(["strong_buy", "buy", "neutral", "sell", "strong_sell"]),
+      listedOnCoinDCX: zod.boolean(),
+    }),
+  ),
+  totalListed: zod.number(),
+  lastUpdated: zod.string(),
+});
+
+/**
  * @summary Get Telegram configuration status
  */
 export const GetTelegramConfigResponse = zod.object({

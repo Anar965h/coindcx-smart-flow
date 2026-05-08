@@ -6,7 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./coinDCXOverview";
+export * from "./coinDCXTicker";
 export * from "./dashboardStats";
+export * from "./flowComparisonItem";
+export * from "./flowComparisonItemSignal";
 export * from "./getAlertsParams";
 export * from "./getTokensParams";
 export * from "./healthStatus";
